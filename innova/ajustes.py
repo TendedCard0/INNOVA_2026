@@ -10,6 +10,7 @@ from typing import Any
 from innova.config import (
     FOTOGRAMAS_CONSECUTIVOS,
     METRICA_DISTANCIA,
+    PAUSA_PALABRA_S,
     RUTA_AJUSTES,
     SENSIBILIDAD_MOVIMIENTO,
     UMBRAL_CONFIANZA_LETRA,
@@ -38,6 +39,9 @@ class Ajustes:
     tema: str = TEMA_CLARO
     # Récord de Mini juego. Solo sube; guardar_record_practica no lo baja.
     record_practica: int = 0
+    # Deletreo y voz (Abecedario y Vocabulario).
+    pausa_palabra_s: float = PAUSA_PALABRA_S
+    voz_activada: bool = True
 
     def normalizado(self) -> Ajustes:
         metrica = self.metrica if self.metrica in {"euclidiana", "coseno"} else METRICA_DISTANCIA
@@ -53,6 +57,8 @@ class Ajustes:
             metrica=metrica,
             tema=normalizar_tema(self.tema),
             record_practica=_entero_no_negativo(self.record_practica),
+            pausa_palabra_s=_clip(self.pausa_palabra_s, 0.6, 4.0),
+            voz_activada=_booleano(self.voz_activada, True),
         )
 
 
@@ -141,6 +147,29 @@ def guardar_tema(modo: str, ruta: str | Path | None = None) -> str:
     return elegido
 
 
+def guardar_voz_activada(activa: bool, ruta: str | Path | None = None) -> bool:
+    """Escribe solo la clave ``voz_activada`` en config.json, sin pisar otros ajustes."""
+    valor = _booleano(activa, True)
+    destino = Path(ruta) if ruta is not None else RUTA_AJUSTES
+    destino.parent.mkdir(parents=True, exist_ok=True)
+    bruto: dict[str, Any] = {}
+    if destino.is_file():
+        try:
+            cargado = json.loads(destino.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            cargado = None
+        if isinstance(cargado, dict):
+            bruto = dict(cargado)
+    if not bruto:
+        bruto = asdict(cargar_ajustes(destino))
+    bruto["voz_activada"] = valor
+    destino.write_text(
+        json.dumps(bruto, ensure_ascii=False, indent=2) + "\n",
+        encoding="utf-8",
+    )
+    return valor
+
+
 def ajustes_desde_dict(datos: dict[str, Any]) -> Ajustes:
     base = asdict(Ajustes())
     for clave in base:
@@ -158,6 +187,21 @@ def _entero_no_negativo(valor: Any) -> int:
         except (TypeError, ValueError):
             return 0
     return max(0, numero)
+
+
+def _booleano(valor: Any, por_defecto: bool) -> bool:
+    """Acepta True/False y las cadenas o números que deja un JSON editado a mano."""
+    if isinstance(valor, bool):
+        return valor
+    if isinstance(valor, (int, float)):
+        return valor != 0
+    if isinstance(valor, str):
+        texto = valor.strip().lower()
+        if texto in {"true", "1", "si", "sí", "yes", "on"}:
+            return True
+        if texto in {"false", "0", "no", "off"}:
+            return False
+    return por_defecto
 
 
 def _clip(valor: float, minimo: float, maximo: float) -> float:

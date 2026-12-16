@@ -21,6 +21,8 @@ Proyecto estudiantil para la competencia de INNOVATEC 2026 — Instituto Tecnol�
 - Menú en español: **Abecedario**, **Vocabulario**, **Mini juego**, **Capturar plantillas**, **Biblioteca de señas**, **Configuración**, **Modo demostración** y **Acerca de Mamatlatolli**.
 - Abecedario con las manos. Vocabulario suma cuerpo y rostro.
 - Señas quietas y señas con movimiento.
+- Deletreo: las letras se juntan en palabras y una pausa separa una palabra de otra.
+- Lectura en voz alta sin internet, con las voces que ya trae Windows.
 - Mini juego de letras a contrarreloj, con récord en esa computadora.
 - Exportar e importar la biblioteca en un archivo `.mamatlatolli`.
 - Modo claro y modo oscuro.
@@ -51,7 +53,7 @@ pip install -r requirements.txt
 python app.py
 ```
 
-También funciona `python -m innova`. Sin cámara: `python app.py --demo`. Otra cámara: `python app.py --camara 1`. En Linux, si la ventana no abre, instala `python3-tk`.
+También funciona `python -m innova`. Sin cámara: `python app.py --demo`. Otra cámara: `python app.py --camara 1`. En Linux, si la ventana no abre, instala `python3-tk`. Para escuchar la lectura en voz alta en Linux, instala `espeak-ng` (opcional; en Windows y macOS no hace falta nada).
 
 Las señas de esta forma de correr quedan en `datos/`, dentro del repositorio, y no se suben al git. Pruebas: `python -m unittest discover -s tests -v`.
 
@@ -67,6 +69,7 @@ Hecho en esta versión:
 - Abecedario y Vocabulario separados.
 - Cuerpo y rostro en Vocabulario.
 - Exportar e importar la biblioteca, e instalador de Windows.
+- Deletreo de palabras y lectura en voz alta.
 
 Lo que sigue es capturar palabras en **Capturar plantillas**, con consentimiento. No vienen de fábrica ni hay una lista que el programa recorra.
 

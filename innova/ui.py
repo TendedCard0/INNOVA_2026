@@ -9,7 +9,7 @@ from dataclasses import replace
 import customtkinter as ctk
 
 from innova import tema
-from innova.ajustes import Ajustes, cargar_ajustes, guardar_tema
+from innova.ajustes import Ajustes, cargar_ajustes, guardar_tema, guardar_voz_activada
 from innova.esquema import CATEGORIA_LETRA, CATEGORIA_PALABRA
 from innova.menu import (
     DESTINO_ABECEDARIO,
@@ -36,6 +36,7 @@ from innova.pantallas import (
 from innova.tema import aplicar_tema
 from innova import textos
 from innova.textos import SUBTITULO_DEMO, titulo_pantalla, titulo_ventana
+from innova.voz import Voz
 
 
 # Sin este id, Windows agrupa la ventana con python.exe y la barra de
@@ -109,6 +110,8 @@ class VentanaMamatlatolli(ctk.CTk):
         self._pantalla = None
         self._aviso_reconocimiento = ""
         self._vista_config: Ajustes | None = None
+        # Una sola voz para toda la app: en Windows abre un proceso que se reutiliza.
+        self._voz = Voz(activa=ajustes.voz_activada)
 
         self.geometry("1040x900")
         self.minsize(920, 720)
@@ -119,6 +122,8 @@ class VentanaMamatlatolli(ctk.CTk):
         self.bind_all("Q", self._salir_si_no_escribe)
         self.bind_all("<KeyPress-space>", self._espacio_pulsado)
         self.bind_all("<KeyRelease-space>", self._espacio_soltado)
+        self.bind_all("<BackSpace>", self._retroceso)
+        self.bind_all("<Return>", self._enter)
 
         self._contenedor = ctk.CTkFrame(self, fg_color=tema.COLOR_FONDO)
         self._contenedor.pack(fill="both", expand=True)
@@ -218,7 +223,7 @@ class VentanaMamatlatolli(ctk.CTk):
         nombre: str | None = None,
         subtitulo: str | None = None,
     ) -> None:
-        self.geometry("1120x760")
+        self.geometry("1120x840")
         aviso = self._aviso_reconocimiento
         self._aviso_reconocimiento = ""
         self._cambiar(
@@ -232,8 +237,17 @@ class VentanaMamatlatolli(ctk.CTk):
                 categoria=categoria,
                 nombre_pantalla=nombre,
                 subtitulo_pantalla=subtitulo,
+                voz=self._voz,
+                on_cambiar_voz=self._cambiar_voz,
             )
         )
+
+    def _cambiar_voz(self, activa: bool) -> None:
+        self._ajustes = replace(self._ajustes, voz_activada=bool(activa)).normalizado()
+        try:
+            guardar_voz_activada(activa)
+        except OSError:
+            pass
 
     def _probar_plantilla(self, etiqueta: str, tipo: str, categoria: str = CATEGORIA_LETRA) -> None:
         self._aviso_reconocimiento = textos.aviso_probar(etiqueta, tipo, categoria)
@@ -245,6 +259,7 @@ class VentanaMamatlatolli(ctk.CTk):
 
     def _guardar_ajustes(self, ajustes: Ajustes) -> None:
         self._ajustes = ajustes
+        self._voz.activa = ajustes.voz_activada
         self._vista_config = None
 
     def _ajustes_para_config(self) -> Ajustes:
@@ -304,6 +319,20 @@ class VentanaMamatlatolli(ctk.CTk):
         if callable(soltar):
             soltar()
 
+    def _retroceso(self, _evento=None) -> None:
+        if self._escribiendo():
+            return
+        borrar = getattr(self._pantalla, "borrar_ultima", None)
+        if callable(borrar):
+            borrar()
+
+    def _enter(self, _evento=None) -> None:
+        if self._escribiendo() or self._es_boton_enfocado():
+            return
+        terminar = getattr(self._pantalla, "terminar_palabra", None)
+        if callable(terminar):
+            terminar()
+
     def _escribiendo(self) -> bool:
         widget = self.focus_get()
         if widget is None:
@@ -341,6 +370,7 @@ class VentanaMamatlatolli(ctk.CTk):
                 except Exception:  # noqa: BLE001
                     pass
             self._pantalla = None
+        self._voz.cerrar()
         self.destroy()
 
 
