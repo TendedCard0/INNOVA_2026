@@ -69,6 +69,18 @@ MIN_FOTOGRAMAS_DINAMICO = 6
 FOTOGRAMAS_REPOSO_DINAMICO = 5
 COOLDOWN_DINAMICO_S = 0.45
 
+# Deletreo (Abecedario): letras estables → palabra → frase.
+# Una letra se suma cuando lleva MIN_LETRA_S visible (las de movimiento, al
+# momento). La palabra termina tras PAUSA_PALABRA_S sin ninguna letra en pantalla.
+PAUSA_PALABRA_S = 1.5
+MIN_LETRA_S = 0.25
+MAX_PALABRAS_FRASE = 12
+MAX_LETRAS_PALABRA = 24
+
+# Lectura en voz alta (sin internet). Si se acumulan frases, se descartan las
+# más viejas para que la voz no se quede atrás de la conversación.
+MAX_FRASES_PENDIENTES_VOZ = 4
+
 # Los colores (hex y BGR) se definen en innova.tema y se reexportan arriba.
 # aplicar_tema() actualiza estos nombres para quien lea innova.config en vivo.
 

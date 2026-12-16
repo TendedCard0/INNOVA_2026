@@ -70,6 +70,16 @@ Menú → **Abecedario**. Seña la letra y mantenla un momento. Un parpadeo no c
 
 Si aún duda, verás **Buscando…**. Si no alcanza a ver la mano, verás **—**.
 
+### Deletrear palabras y escucharlas
+
+En **Abecedario**, las letras que se confirman se van juntando en la tarjeta **Frase**:
+
+1. Seña cada letra y mantenla un momento. Para repetir una letra (como la O de «oso»), suelta la mano un instante entre las dos.
+2. Para terminar la palabra, **baja la mano** unos segundos. La palabra pasa a la frase y empieza una nueva. ¿Cuánto hay que esperar? Se ajusta en **Configuración → Pausa para terminar una palabra** (1,5 segundos de fábrica).
+3. Si se coló una letra, pulsa **Borrar** o la tecla **Retroceso**. **Terminar** (o **Enter**) cierra la palabra sin esperar. **Leer** repite la frase en voz alta y **Limpiar** la borra.
+
+Con **Leer en voz alta** encendido, Mamatlatolli dice cada palabra que termina, para que la persona oyente la escuche sin ver la pantalla. En **Vocabulario** dice cada palabra reconocida. No necesita internet: en Windows usa las voces que ya trae el sistema, y si hay una en español la elige (México de preferencia). Si la voz suena en inglés, agrega una voz en español en Configuración de Windows → Hora e idioma → Voz. El interruptor se recuerda la próxima vez.
+
 <a id="juega-una-ronda"></a>
 
 ### 3. Juega una ronda

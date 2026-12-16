@@ -12,6 +12,8 @@ Cada salón tiene su propio banco. No hay un vocabulario descargado ni una red n
 4. **Quieta o con movimiento.** Si la muñeca casi no se desplaza, se compara una pose. Si se mueve con claridad durante una ventana corta (alrededor de 0,4 a 0,8 segundos), se compara el recorrido. El botón **Seña con movimiento**, o mantener **Espacio**, graba el recorrido aunque el detector no lo haya disparado solo.
 5. **Filtro de estabilidad.** Una pose quieta no se acepta en la primera imagen parecida: tiene que repetirse con suficiente claridad. Una seña con movimiento se acepta **al terminar** el gesto, una sola vez, si la comparación alcanza. Así no se llena la pantalla con un renglón por imagen.
 6. **Texto.** La seña confirmada aparece grande y pasa a la lista **Lo que ya leímos**. Si hay mano pero todavía no hay acuerdo, se ve **Buscando…**. Si no hay mano, se ve **—**. En el código, ese estado de espera se llama `detectando…`; la pantalla lo muestra como **Buscando…**.
+7. **Deletreo.** En Abecedario, cada letra confirmada que dura al menos 0,25 segundos en pantalla se suma a la palabra en curso (las letras con movimiento cuentan al momento). Cuando pasa la pausa configurada sin ninguna letra, la palabra se cierra y pasa a la **Frase**. En Vocabulario cada seña ya es una palabra. Todo se mide en segundos, no en imágenes, para que una cámara lenta no cambie el resultado (`innova/deletreo.py`).
+8. **Voz.** Cada palabra terminada se lee en voz alta sin internet. En Windows se usan las voces del sistema (SAPI, por medio de `System.Speech` en un proceso de PowerShell que se queda abierto); en Linux, `espeak-ng` si está instalado; en macOS, `say`. La voz corre en su propio hilo para que el video nunca se congele, y si el equipo no tiene voz, simplemente no suena (`innova/voz.py`).
 
 ```mermaid
 flowchart TD
@@ -25,6 +27,8 @@ flowchart TD
     estatica --> filtro["Filtro de estabilidad"]
     dtw --> filtro
     filtro --> texto["Texto en pantalla"]
+    texto --> deletreo["Deletreo: letras a palabras"]
+    deletreo --> voz["Voz sin internet"]
 ```
 
 Las plantillas salen de este equipo. Abecedario no usa la rama de cuerpo y rostro.
@@ -108,6 +112,8 @@ innova/
   dtw.py                   Comparar recorridos
   estabilidad.py           No aceptar la seña hasta que se sostenga
   reconocimiento.py        Unir pose quieta, DTW y el filtro
+  deletreo.py              Juntar letras en palabras y cerrar la palabra con una pausa
+  voz.py                   Leer en voz alta sin internet, en otro hilo
   pipeline.py              Un fotograma: detectar, reconocer, dibujar
   esquema.py               Formato JSON de cada seña
   plantillas.py            Leer y escribir la biblioteca

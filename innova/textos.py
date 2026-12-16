@@ -507,3 +507,47 @@ def mensaje_importacion_lista(*, agregadas: int, reemplazadas: int, omitidas: in
     elif omitidas > 1:
         texto += f" Dejé sin cambiar {omitidas} que ya estaban."
     return texto
+
+
+# -- Deletreo y voz -------------------------------------------------------------
+
+ETIQUETA_PAUSA_PALABRA = "Pausa para terminar una palabra"
+AYUDA_PAUSA_PALABRA = (
+    "Al deletrear, baja la mano este tiempo (en segundos) y la palabra se cierra. "
+    "Súbelo si te cortan palabras a la mitad."
+)
+TITULO_FRASE = "Frase"
+BOTON_BORRAR = "Borrar"
+BOTON_TERMINAR_PALABRA = "Terminar"
+BOTON_LEER_FRASE = "Leer"
+BOTON_LIMPIAR_FRASE = "Limpiar"
+ETIQUETA_INTERRUPTOR_VOZ = "Leer en voz alta"
+
+
+def texto_frase(palabras: list[str], en_curso: str, *, vocabulario: bool) -> str:
+    """Lo que se ve en la tarjeta «Frase»: palabras cerradas y la que se está deletreando."""
+    partes = [p for p in palabras if p]
+    if en_curso:
+        partes.append(f"{en_curso}▌")
+    if partes:
+        return " ".join(partes)
+    if vocabulario:
+        return "Las palabras que reconozca se irán juntando aquí."
+    return "Deletrea letra por letra. Baja la mano para terminar la palabra."
+
+
+def ayuda_deletreo(*, vocabulario: bool) -> str:
+    if vocabulario:
+        return "Borrar (⌫) quita la última palabra. Leer repite la frase."
+    return (
+        "Borrar (⌫) quita la última letra. Terminar (Enter) cierra la palabra "
+        "sin esperar. Leer repite la frase."
+    )
+
+
+def texto_estado_voz(*, disponible: bool, activa: bool) -> str:
+    if not disponible:
+        return "Este equipo no tiene una voz para leer en voz alta."
+    if activa:
+        return "Leo en voz alta cada palabra que termina."
+    return "La lectura en voz alta está apagada."

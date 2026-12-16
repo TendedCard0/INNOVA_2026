@@ -25,6 +25,7 @@ from innova.config import (
     RUTA_PLANTILLAS,
     SUBTITULO,
 )
+from innova.deletreo import MODO_LETRAS, MODO_PALABRAS, Deletreador
 from innova.esquema import CATEGORIA_LETRA, CATEGORIA_PALABRA, CATEGORIA_TODAS
 from innova.menu import OPCIONES_MENU, texto_acerca
 from innova.rutas import carpeta_para_dialogos
@@ -49,6 +50,7 @@ from innova.practica import (
     texto_fin,
 )
 from innova import textos
+from innova.voz import Voz
 from innova.tema import (
     acento_de_indice,
     hex_a_rgb,
@@ -704,9 +706,19 @@ class PantallaReconocimiento(_PantallaConCamara):
         categoria: str = CATEGORIA_LETRA,
         nombre_pantalla: str | None = None,
         subtitulo_pantalla: str | None = None,
+        voz: Voz | None = None,
+        on_cambiar_voz: Callable[[bool], None] | None = None,
     ) -> None:
         self._aviso_inicial = aviso_inicial
         self._es_vocabulario = categoria == CATEGORIA_PALABRA
+        # Se crean antes de super().__init__: ahí se arma el panel y arranca el tick.
+        self._voz = voz
+        self._on_cambiar_voz = on_cambiar_voz
+        self._deletreo = Deletreador(
+            modo=MODO_PALABRAS if self._es_vocabulario else MODO_LETRAS,
+            pausa_s=ajustes.pausa_palabra_s,
+        )
+        self._texto_frase_pintado: str | None = None
         if nombre_pantalla:
             titulo = nombre_pantalla
             sub = subtitulo_pantalla or textos.SUBTITULO_DEMO
@@ -729,6 +741,8 @@ class PantallaReconocimiento(_PantallaConCamara):
         )
         if aviso_inicial:
             self._avisar(aviso_inicial, tema.COLOR_AVISO, 4.0)
+        if self._voz is not None and self._voz.activa:
+            self._voz.preparar()
 
     def _construir_lateral(self) -> None:
         titulo_vacio, detalle_vacio = textos.texto_vacio_reconocimiento(
@@ -809,6 +823,8 @@ class PantallaReconocimiento(_PantallaConCamara):
         )
         self.lbl_plantillas.pack(anchor="w", padx=20, pady=(0, 8))
 
+        self._construir_frase()
+
         ctk.CTkLabel(
             self.lateral,
             text="Lo que ya leímos",
@@ -817,7 +833,7 @@ class PantallaReconocimiento(_PantallaConCamara):
         ).pack(anchor="w", padx=20, pady=(4, 4))
         self.txt_transcripcion = ctk.CTkTextbox(
             self.lateral,
-            height=140,
+            height=80,
             fg_color=tema.COLOR_CAMPO,
             text_color=tema.COLOR_TEXTO,
             border_color=tema.COLOR_BORDE,
@@ -835,6 +851,133 @@ class PantallaReconocimiento(_PantallaConCamara):
             justify="left",
         )
         self.lbl_estado.pack(anchor="w", padx=20, pady=(4, 8))
+
+    def _construir_frase(self) -> None:
+        """Tarjeta «Frase»: lo deletreado, botones para corregir y el interruptor de voz."""
+        ctk.CTkLabel(
+            self.lateral,
+            text=textos.TITULO_FRASE,
+            font=ctk.CTkFont(size=13),
+            text_color=tema.COLOR_TEXTO_MUDO,
+        ).pack(anchor="w", padx=20, pady=(4, 2))
+        self.lbl_frase = ctk.CTkLabel(
+            self.lateral,
+            text="",
+            font=ctk.CTkFont(size=18, weight="bold"),
+            text_color=tema.COLOR_TEXTO,
+            wraplength=310,
+            justify="left",
+            anchor="w",
+        )
+        self.lbl_frase.pack(fill="x", padx=20, pady=(0, 4))
+
+        def boton(padre: Any, texto: str, comando: Callable[[], None]) -> ctk.CTkButton:
+            return ctk.CTkButton(
+                padre,
+                text=texto,
+                width=60,
+                height=30,
+                fg_color=tema.COLOR_CAMPO,
+                hover_color=tema.COLOR_BORDE,
+                text_color=tema.COLOR_TEXTO,
+                border_width=1,
+                border_color=tema.COLOR_BORDE,
+                corner_radius=10,
+                font=ctk.CTkFont(size=12),
+                command=comando,
+            )
+
+        fila = ctk.CTkFrame(self.lateral, fg_color="transparent")
+        fila.pack(fill="x", padx=20, pady=(0, 4))
+        acciones: list[tuple[str, Callable[[], None]]] = [(textos.BOTON_BORRAR, self.borrar_ultima)]
+        if not self._es_vocabulario:
+            acciones.append((textos.BOTON_TERMINAR_PALABRA, self.terminar_palabra))
+        acciones += [
+            (textos.BOTON_LEER_FRASE, self._leer_frase),
+            (textos.BOTON_LIMPIAR_FRASE, self._limpiar_frase),
+        ]
+        for i, (texto, comando) in enumerate(acciones):
+            boton(fila, texto, comando).pack(
+                side="left", expand=True, fill="x", padx=(0, 0 if i == len(acciones) - 1 else 4)
+            )
+
+        voz_disponible = self._voz is not None and self._voz.disponible
+        self.var_voz = ctk.BooleanVar(value=bool(voz_disponible and self._voz.activa))
+        self.sw_voz = ctk.CTkSwitch(
+            self.lateral,
+            text=textos.ETIQUETA_INTERRUPTOR_VOZ,
+            variable=self.var_voz,
+            command=self._alternar_voz,
+            font=ctk.CTkFont(size=13),
+            text_color=tema.COLOR_TEXTO,
+            progress_color=tema.COLOR_ACENTO,
+        )
+        self.sw_voz.pack(anchor="w", padx=20, pady=(2, 0))
+        if not voz_disponible:
+            self.sw_voz.configure(state="disabled")
+        self.lbl_voz = ctk.CTkLabel(
+            self.lateral,
+            text=textos.texto_estado_voz(disponible=voz_disponible, activa=self.var_voz.get())
+            + " "
+            + textos.ayuda_deletreo(vocabulario=self._es_vocabulario),
+            font=ctk.CTkFont(size=12),
+            text_color=tema.COLOR_TEXTO_MUDO,
+            wraplength=310,
+            justify="left",
+        )
+        self.lbl_voz.pack(anchor="w", padx=20, pady=(0, 6))
+        self._pintar_frase()
+
+    def _pintar_frase(self) -> None:
+        texto = textos.texto_frase(
+            self._deletreo.palabras,
+            self._deletreo.palabra_en_curso,
+            vocabulario=self._es_vocabulario,
+        )
+        if texto == self._texto_frase_pintado:
+            return
+        self._texto_frase_pintado = texto
+        color = tema.COLOR_TEXTO_MUDO if self._deletreo.vacio else tema.COLOR_TEXTO
+        self.lbl_frase.configure(text=texto, text_color=color)
+
+    def _decir(self, texto: str | None) -> None:
+        if self._voz is not None and texto:
+            self._voz.decir(texto)
+
+    def borrar_ultima(self) -> None:
+        """Quita la última letra (o la última palabra). Tecla Retroceso."""
+        self._deletreo.borrar_ultima()
+        self._pintar_frase()
+
+    def terminar_palabra(self) -> None:
+        """Cierra la palabra en curso sin esperar la pausa. Tecla Enter."""
+        palabra = self._deletreo.terminar_palabra()
+        self._pintar_frase()
+        self._decir(palabra)
+
+    def _leer_frase(self) -> None:
+        self._decir(self._deletreo.texto)
+
+    def _limpiar_frase(self) -> None:
+        self._deletreo.limpiar()
+        self._pintar_frase()
+
+    def _alternar_voz(self) -> None:
+        activa = bool(self.var_voz.get())
+        if self._voz is not None:
+            self._voz.activa = activa
+            if activa:
+                self._voz.preparar()
+        self.lbl_voz.configure(
+            text=textos.texto_estado_voz(
+                disponible=self._voz is not None and self._voz.disponible,
+                activa=activa,
+            )
+            + " "
+            + textos.ayuda_deletreo(vocabulario=self._es_vocabulario)
+        )
+        if self._on_cambiar_voz is not None:
+            self._on_cambiar_voz(activa)
 
     def _alternar_hold(self) -> None:
         if self._hold_activo:
@@ -886,6 +1029,15 @@ class PantallaReconocimiento(_PantallaConCamara):
         self.lbl_estado.configure(text=textos.texto_estado_manos(len(procesado.manos), procesado.fuente))
         self._actualizar_conteo(procesado.n_estaticas, procesado.n_dinamicas)
         self._escribir_transcripcion(procesado.transcripcion)
+        resultado = procesado.resultado
+        evento = self._deletreo.actualizar(
+            resultado.etiqueta,
+            dinamica=resultado.modo == "dinamico",
+            repetido=bool(getattr(resultado, "repetido", False)),
+        )
+        if evento.hay_cambio:
+            self._pintar_frase()
+        self._decir(evento.palabra)
 
     def _actualizar_conteo(self, n_e: int, n_d: int) -> None:
         self.lbl_plantillas.configure(text=textos.texto_conteo_senas(n_e, n_d))
@@ -2106,6 +2258,15 @@ class PantallaConfiguracion(ctk.CTkFrame):
             "{:.2f}",
             textos.AYUDA_VENTANA,
         )
+        self._pausa = _fila_slider(
+            lectura,
+            textos.ETIQUETA_PAUSA_PALABRA,
+            0.6,
+            4.0,
+            ajustes.pausa_palabra_s,
+            "{:.1f} s",
+            textos.AYUDA_PAUSA_PALABRA,
+        )
 
         ctk.CTkLabel(
             lectura,
@@ -2183,6 +2344,8 @@ class PantallaConfiguracion(ctk.CTkFrame):
             metrica=self.seg_metrica.get() or "euclidiana",
             tema=self._base.tema,
             record_practica=self._base.record_practica,
+            pausa_palabra_s=self._pausa.get(),
+            voz_activada=self._base.voz_activada,
         ).normalizado()
 
     def _al_cambiar_tema(self, modo: str) -> None:
@@ -2207,6 +2370,7 @@ class PantallaConfiguracion(ctk.CTkFrame):
         self._consec.set(float(aj.fotogramas_consecutivos))
         self._sens.set(aj.sensibilidad_movimiento)
         self._ventana.set(aj.ventana_movimiento_s)
+        self._pausa.set(aj.pausa_palabra_s)
         self.seg_metrica.set(aj.metrica)
         self.lbl_estado.configure(text=textos.MENSAJE_AJUSTES_RESTAURADOS, text_color=tema.COLOR_AVISO)
 

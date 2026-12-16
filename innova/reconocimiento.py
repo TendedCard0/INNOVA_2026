@@ -91,6 +91,9 @@ class ResultadoReconocimiento:
     distancia: float | None = None
     modo: str = "estatico"  # estatico | dinamico | grabando
     en_movimiento: bool = False
+    # True cuando se vuelve a mostrar una seña con movimiento ya reconocida
+    # (p. ej. la trayectoria siguiente no fue clara). El deletreo no la suma otra vez.
+    repetido: bool = False
 
 
 class ReconocedorLSM(Protocol):
@@ -586,6 +589,7 @@ class ReconocedorEstatico:
         if self._ultimo_dinamico is not None and hay_mano:
             hold = self._ultimo_dinamico
             hold.mensaje = textos.mensaje_trayectoria_poco_clara()
+            hold.repetido = True
             hold.en_movimiento = mov.en_movimiento
             return hold
         resultado.en_movimiento = mov.en_movimiento
